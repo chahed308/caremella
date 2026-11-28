@@ -1,5 +1,4 @@
 import os
-import sqlite3
 import stat
 
 import pytest
@@ -43,4 +42,18 @@ def test_relevant_facts_and_forget(tmp_path):
     m.forget_all()
     assert m.facts() == []
     m.close()
-    assert sqlite3.connect(tmp_path / "m.db").execute("PRAGMA secure_delete").fetchone()[0] in (0, 1)
+
+
+def test_secrets_and_per_character_turns(tmp_path):
+    m = MemoryStore(tmp_path / "m.db", "pw")
+    m.set_secret("summary:nova", "they met at a jazz bar")
+    m.add_turn("user", "hi nova", "nova")
+    m.add_turn("user", "hi sable", "sable")
+    assert [t.text for t in m.recent_turns(5, "nova")] == ["hi nova"]
+    m.close()
+    assert b"jazz" not in (tmp_path / "m.db").read_bytes()
+    m = MemoryStore(tmp_path / "m.db", "pw")
+    assert m.get_secret("summary:nova") == "they met at a jazz bar"
+    m.forget_conversations("nova")
+    assert m.recent_turns(5, "nova") == [] and m.get_secret("summary:nova") is None
+    assert len(m.recent_turns(5, "sable")) == 1

@@ -8,8 +8,8 @@ Everything the companion remembers lives in one SQLite file on your disk:
   * SQLite `secure_delete` is on, so forgotten data is overwritten, not just
     unlinked from the index.
 
-Only row ids, timestamps and the speaker role ("user"/"assistant") are stored
-in the clear.
+Only row ids, timestamps, the speaker role ("user"/"assistant") and which
+character a turn belongs to are stored in the clear.
 """
 from __future__ import annotations
 
@@ -51,6 +51,7 @@ class Turn:
     ts: float
     role: str
     text: str
+    character: str = ""
 
 
 def _derive_key(passphrase: str, salt: bytes) -> bytes:
@@ -81,6 +82,9 @@ class MemoryStore:
                                               content BLOB NOT NULL);
             """
         )
+        cols = {r[1] for r in self._db.execute("PRAGMA table_info(turns)")}
+        if "character" not in cols:  # upgrade a v0.1 database in place
+            self._db.execute("ALTER TABLE turns ADD COLUMN character TEXT NOT NULL DEFAULT ''")
         self._fernet = self._unlock(passphrase)
 
     # -- setup -------------------------------------------------------------
@@ -125,20 +129,42 @@ class MemoryStore:
     def _dec(self, blob: bytes) -> str:
         return self._fernet.decrypt(blob).decode("utf-8")
 
-    # -- conversation turns -----------------------------------------------
-    def add_turn(self, role: str, text: str) -> None:
+    # -- encrypted key/value state (mood, summaries) ------------------------
+    def set_secret(self, key: str, text: str) -> None:
+        with self._db:
+            self._db.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", ("s:" + key, self._enc(text)))
+
+    def get_secret(self, key: str) -> str | None:
+        blob = self._meta("s:" + key)
+        return self._dec(blob) if blob is not None else None
+
+    # -- conversation turns (kept separately per character) -----------------
+    def add_turn(self, role: str, text: str, character: str = "") -> int:
         if role not in ("user", "assistant"):
             raise ValueError(f"bad role {role!r}")
         with self._db:
-            self._db.execute(
-                "INSERT INTO turns (ts, role, content) VALUES (?, ?, ?)", (time.time(), role, self._enc(text))
+            cur = self._db.execute(
+                "INSERT INTO turns (ts, role, content, character) VALUES (?, ?, ?, ?)",
+                (time.time(), role, self._enc(text), character),
             )
+        return cur.lastrowid
 
-    def recent_turns(self, n: int) -> list[Turn]:
+    def _rows_to_turns(self, rows) -> list[Turn]:
+        return [Turn(i, ts, role, self._dec(c), ch) for i, ts, role, c, ch in rows]
+
+    def recent_turns(self, n: int, character: str = "") -> list[Turn]:
         rows = self._db.execute(
-            "SELECT id, ts, role, content FROM turns ORDER BY id DESC LIMIT ?", (n,)
+            "SELECT id, ts, role, content, character FROM turns WHERE character = ? ORDER BY id DESC LIMIT ?",
+            (character, n),
         ).fetchall()
-        return [Turn(i, ts, role, self._dec(c)) for i, ts, role, c in reversed(rows)]
+        return self._rows_to_turns(reversed(rows))
+
+    def turns_after(self, after_id: int, character: str = "") -> list[Turn]:
+        rows = self._db.execute(
+            "SELECT id, ts, role, content, character FROM turns WHERE character = ? AND id > ? ORDER BY id",
+            (character, after_id),
+        ).fetchall()
+        return self._rows_to_turns(rows)
 
     # -- facts ---------------------------------------------------------------
     def add_fact(self, text: str) -> int:
@@ -174,15 +200,22 @@ class MemoryStore:
         return cur.rowcount > 0
 
     # -- wiping --------------------------------------------------------------
-    def forget_conversations(self) -> None:
+    def forget_conversations(self, character: str | None = None) -> None:
+        """Erase conversation history (one character's, or everyone's) and the summaries/moods with it."""
         with self._db:
-            self._db.execute("DELETE FROM turns")
+            if character is None:
+                self._db.execute("DELETE FROM turns")
+                self._db.execute("DELETE FROM meta WHERE key LIKE 's:%'")
+            else:
+                self._db.execute("DELETE FROM turns WHERE character = ?", (character,))
+                self._db.execute("DELETE FROM meta WHERE key LIKE ?", (f"s:%:{character}",))
         self._db.execute("VACUUM")
 
     def forget_all(self) -> None:
         with self._db:
             self._db.execute("DELETE FROM turns")
             self._db.execute("DELETE FROM facts")
+            self._db.execute("DELETE FROM meta WHERE key LIKE 's:%'")
         self._db.execute("VACUUM")
 
     def close(self) -> None:

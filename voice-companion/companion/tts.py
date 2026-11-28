@@ -27,10 +27,18 @@ class PiperTTS:
             raise FileNotFoundError(f"Piper executable not found: {piper_bin}")
         self._bin = resolved
 
-    def synthesize(self, text: str) -> tuple[np.ndarray, int]:
-        """Return (int16 mono samples, sample_rate)."""
+    def synthesize(self, text: str, length_scale: float | None = None, noise_scale: float | None = None,
+                   speaker: int | None = None) -> tuple[np.ndarray, int]:
+        """Return (int16 mono samples, sample_rate). Scales shape pace and expressiveness."""
+        cmd = [self._bin, "--model", str(self.model_path), "--output_raw"]
+        if length_scale is not None:
+            cmd += ["--length_scale", f"{length_scale:.3f}"]
+        if noise_scale is not None:
+            cmd += ["--noise_scale", f"{noise_scale:.3f}"]
+        if speaker is not None:
+            cmd += ["--speaker", str(speaker)]
         proc = subprocess.run(
-            [self._bin, "--model", str(self.model_path), "--output_raw"],
+            cmd,
             input=text.replace("\n", " ").encode("utf-8"),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

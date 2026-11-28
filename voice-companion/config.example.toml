@@ -9,11 +9,18 @@ piper_model = "~/models/piper/en_US-amy-medium.onnx"        # .onnx.json must si
 piper_bin   = "piper"                                       # path to the piper executable
 
 [llm]
-n_ctx       = 4096
-n_threads   = 0        # 0 = auto
+n_ctx        = 8192
+n_threads    = 0       # 0 = auto
 n_gpu_layers = 0       # >0 to offload to a local GPU
-max_tokens  = 256
-temperature = 0.7
+chat_format  = ""      # empty = use the template inside the GGUF
+max_tokens   = 300
+# Sampling tuned for lively, non-repetitive character dialogue.
+temperature       = 0.85
+top_p             = 0.95
+min_p             = 0.05
+repeat_penalty    = 1.1
+presence_penalty  = 0.3
+frequency_penalty = 0.3
 
 [stt]
 device       = "cpu"   # or "cuda"
@@ -29,11 +36,17 @@ max_seconds       = 30
 [memory]
 path               = "~/.local/share/caremella-companion/memory.db"
 save_conversations = true   # false = only facts you explicitly ask it to remember
-recent_turns       = 8
+recent_turns       = 16    # turns replayed verbatim
 max_facts_in_prompt = 6
+summarize_every    = 20    # older turns are folded into an encrypted running summary
 
-[persona]
-name = "Mella"
-system_prompt = """You are Mella, a warm, concise voice companion running entirely on the \
-user's own computer. Keep replies short and conversational (one to three sentences) \
-because they will be spoken aloud."""
+[user]
+name = "Sam"               # what the character calls you
+adult_confirmed = false    # set true only if you are 18+; required for content_level = "adult"
+
+[companion]
+character      = "nova"    # bundled: nova, sable, dante; or your own in characters_dir
+characters_dir = "~/.config/caremella-companion/characters"
+content_level  = "romantic"  # sfw | romantic | adult
+safeword       = "red"     # say it at any time to stop a scene immediately
+speak_actions  = false     # read *actions* aloud in scenes
