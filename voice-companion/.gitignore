@@ -3,3 +3,6 @@ __pycache__/
 .pytest_cache/
 *.db
 models/
+.venv/
+config.toml
+memory/

@@ -12,6 +12,28 @@ your computer. **No cloud services, API keys or network calls.**
 | Text → speech  | [Piper](https://github.com/rhasspy/piper) ONNX voices | child process over stdin/stdout pipes |
 | Memory         | SQLite, encrypted with a key from your passphrase (scrypt + Fernet) | local file |
 
+## Quick start (one command)
+
+You need Python 3.11+ and Git. Then:
+
+```bash
+git clone -b claude/sleepy-archimedes-y9jm34 https://github.com/chahed308/caremella.git
+cd caremella/voice-companion
+./setup.sh --voice --name YourName          # Mac / Linux
+.\setup.ps1 -Voice -Name YourName           # Windows PowerShell
+```
+
+This downloads the models (about 2.5 GB, the only time anything goes online)
+and writes `config.toml`. Then:
+
+```bash
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+python -m companion --config config.toml --text --no-voice   # type
+python -m companion --config config.toml                     # talk
+```
+
+Leave out `--voice` / `-Voice` for typed chat only (a smaller download).
+
 ## Privacy guarantees
 
 * **Network locked off.** On start-up `companion/offline.py` sets the
