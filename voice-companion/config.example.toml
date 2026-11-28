@@ -1,0 +1,39 @@
+# Copy to ~/.config/caremella-companion/config.toml (or pass --config PATH).
+# Every path must point at a file/folder already on your disk: the companion
+# never downloads anything and refuses to open network connections.
+
+[models]
+whisper_dir = "~/models/faster-whisper-small.en"           # CTranslate2 model folder
+llm_path    = "~/models/llama-3.2-3b-instruct-q4_k_m.gguf"  # any chat-tuned GGUF
+piper_model = "~/models/piper/en_US-amy-medium.onnx"        # .onnx.json must sit next to it
+piper_bin   = "piper"                                       # path to the piper executable
+
+[llm]
+n_ctx       = 4096
+n_threads   = 0        # 0 = auto
+n_gpu_layers = 0       # >0 to offload to a local GPU
+max_tokens  = 256
+temperature = 0.7
+
+[stt]
+device       = "cpu"   # or "cuda"
+compute_type = "int8"
+language     = "en"
+
+[audio]
+sample_rate       = 16000
+silence_threshold = 0.012  # RMS level that counts as speech
+silence_seconds   = 1.0    # stop recording after this much quiet
+max_seconds       = 30
+
+[memory]
+path               = "~/.local/share/caremella-companion/memory.db"
+save_conversations = true   # false = only facts you explicitly ask it to remember
+recent_turns       = 8
+max_facts_in_prompt = 6
+
+[persona]
+name = "Mella"
+system_prompt = """You are Mella, a warm, concise voice companion running entirely on the \
+user's own computer. Keep replies short and conversational (one to three sentences) \
+because they will be spoken aloud."""

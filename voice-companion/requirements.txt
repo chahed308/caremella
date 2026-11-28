@@ -1,0 +1,8 @@
+# All inference runs in-process on your machine. None of these packages
+# are used to call a remote service.
+faster-whisper>=1.0     # speech-to-text (local CTranslate2 Whisper model)
+llama-cpp-python>=0.2.80  # language model (local GGUF file)
+piper-tts>=1.2          # text-to-speech (local ONNX voice), provides the `piper` command
+sounddevice>=0.4        # microphone / speaker access
+numpy>=1.24
+cryptography>=41        # encrypts the memory database at rest
